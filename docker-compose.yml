@@ -3,61 +3,18 @@ volumes:
 services:
   lgsm:
     # Limiting server resources
-    cpu_count: 2
+    cpu_count: 16
     mem_limit: 8gb
-    # other stuf
     init: true
     user: root
-    image: gameservermanagers/linuxgsm-docker
+    image: ghcr.io/physk/docker-compose-lgsm-rust-dedicated-server:latest
+    # build: .
+    env_file:
+      - path: .env
+        required: false
     # Do not change this from restart: always. Maintenance scripts assume
     # docker-compose auto restarts the rust server.
     restart: always
-    command:
-      - /bin/bash
-      - -exc
-      - |
-        # MAIN
-        apt-get update
-        apt-get install -y dos2unix rsync sudo vim nano libgdiplus python3.8-venv lib32z1
-        #grant access to video card for direct rendering (not used by rust ds)
-        #function get_video_gid() {
-        #  find /dev/dri -maxdepth 1 -type c | head -n1 | xargs stat -c %g
-        #}
-        #function get_video_group() {
-        #  local gid="$$(get_video_gid)"
-        #  awk -v gid="$$gid" -F: '$$3 == gid { print $$1 }' /etc/group
-        #}
-        #vid="$$(get_video_group)"
-        #if [ -z "$$vid" ]; then
-        #  groupadd -g "$$(get_video_gid)" videocard
-        #  vid=videocard
-        #fi
-        #usermod -a -G "$$vid" linuxgsm
-
-        # grant temporary sudo access for initial setup
-        echo 'linuxgsm  ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/lgsm
-        lgsm_uid="$$(id -u linuxgsm)"
-        lgsm_gid="$$(id -g linuxgsm)"
-        if [ ! "$$lgsm_uid" = 1000 ]; then
-          sed -i "s/:$$lgsm_uid:$$lgsm_gid:/:1000:1000:/" /etc/passwd
-          sed -i "s/:$$lgsm_gid:/:1000:/" /etc/group
-        fi
-        if [ ! "$$(stat -c '%U' /home/linuxgsm)" = linuxgsm ]; then
-          chown -R linuxgsm: /home/linuxgsm
-        fi
-        if [ ! "$$(stat -c '%U' /custom-maps)" = linuxgsm ]; then
-          chown -R linuxgsm: /custom-maps
-        fi
-        python3 -m venv /home/linuxgsm/.venv
-        grep -F .venv ~linuxgsm/.bash_profile || echo 'source /home/linuxgsm/.venv/bin/activate' > ~linuxgsm/.bash_profile
-        grep -F .venv ~linuxgsm/.bashrc || echo 'source /home/linuxgsm/.venv/bin/activate' > ~linuxgsm/.bashrc
-        if [ ! "$$(stat -c '%U' /home/linuxgsm/.venv)" = linuxgsm ]; then
-          chown -R linuxgsm: /home/linuxgsm/.venv
-        fi
-        chown linuxgsm: /home/linuxgsm /home/linuxgsm/serverfiles /home/linuxgsm/serverfiles/oxide
-        chown -R linuxgsm: /home/linuxgsm/serverfiles/oxide/config
-        rm -f ~linuxgsm/linuxgsm.sh
-        su - linuxgsm -c "LINUX_GSM_VERSION=\"${LINUX_GSM_VERSION:-v20.4.1}\" /utils/custom-rust-server.sh"
     volumes:
       - lgsm:/home/linuxgsm
       - ./mod-configs/:/home/linuxgsm/serverfiles/oxide/config/:rw
@@ -66,7 +23,6 @@ services:
       - ./harmony-mods:/home/linuxgsm/serverfiles/HarmonyMods
       - ./harmony-config:/home/linuxgsm/serverfiles/HarmonyConfig
       - ./utils/:/utils/:ro
-      - ./rust-environment.sh:/rust-environment.sh:ro
     ports:
       - ${RUST_RCON_INTERFACE:-127.0.0.1}:28016:28016
       - 0.0.0.0:28015:28015/udp
